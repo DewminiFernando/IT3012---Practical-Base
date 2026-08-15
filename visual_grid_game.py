@@ -1,7 +1,7 @@
 # visual_grid_game.py
 import random
 import tkinter as tk
-from agent import SimpleReflexAgent, ModelBasedAgent
+from agent import SimpleReflexAgent, ModelBasedAgent, SearchAgent
 
 
 class VisualGridHuntGame:
@@ -79,7 +79,11 @@ class VisualGridHuntGame:
 
         return {
             "wall_ahead": wall_ahead,
-            "food_here": food_here
+            "food_here": food_here,
+            "agent_pos": tuple(self.agent_pos),
+            "grid_size": (self.width, self.height),
+            "walls": list(self.walls),
+            "all_food": list(self.food_positions)
         }
 
     def execute_action(self, action: str):
@@ -160,7 +164,7 @@ class GridGameGUI:
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
 
-        self.agent = ModelBasedAgent()
+        self.agent = SearchAgent(active_algo="BFS")  # Switch to 'DFS' or 'UCS' to compare
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
@@ -269,7 +273,7 @@ class GridGameGUI:
                     "| Action:", action
                 )
 
-                self.env.execute_reflex_action(action)
+                self.env.execute_action(action)  # SearchAgent returns 'Up'/'Down'/'Left'/'Right'
 
                 self.draw_grid()
                 self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}")
@@ -283,6 +287,7 @@ class GridGameGUI:
 
 
 if __name__ == "__main__":
+    random.seed(42)  # Fixed seed – keeps food/walls identical for BFS vs DFS vs UCS comparison
     root = tk.Tk()
     # Try a larger grid size like 12x12 with 15 food and 3 opponents!
     app = GridGameGUI(root, width=12, height=12, num_food=15, num_opponents=0)
