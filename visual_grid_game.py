@@ -164,7 +164,7 @@ class GridGameGUI:
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
 
-        self.agent = SearchAgent(active_algo="BFS")  # Switch to 'DFS' or 'UCS' to compare
+        self.agent = SearchAgent(active_algo="AStar")  # Step 1.3: A* Search
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
