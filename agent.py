@@ -3,6 +3,7 @@ import random
 from collections import deque
 import heapq
 import math
+from logic_engine import KnowledgeBase
 class GreedyGridAgent:
     """A simple agent that tries to move around systematically to clear the grid."""
 
@@ -17,16 +18,13 @@ class GreedyGridAgent:
 
 class SimpleReflexAgent:
     def sense_and_act(self, percept):
-        # Rule 1: IF food is in the current cell, THEN suck
         if percept.get("food_here", False):
             return "Suck"
 
-        # Rule 2: IF there is a wall ahead, THEN turn left
         if percept.get("wall_ahead", False):
-            return "TurnLeft"
+            return "Left"
 
-        # Rule 3: ELSE move forward
-        return "MoveForward"
+        return "Up"
 
 class ModelBasedAgent:
     def __init__(self):
@@ -118,9 +116,11 @@ class ModelBasedAgent:
                 self.position[1] + right_dy
             )
 
-            # IF wall ahead AND left side was visited/blocked,
-            # THEN turn right
-            if (
+            if self.last_action == "TurnLeft":
+                action = "TurnRight"
+            elif self.last_action == "TurnRight":
+                action = "TurnLeft"
+            elif (
                 left_position in self.visited_cells
                 or left_position in self.blocked_cells
             ):
@@ -183,6 +183,18 @@ class SearchAgent:
         self.active_algo = active_algo
         self.plan: list = []   # queue of action strings to execute
 
+        self.kb = KnowledgeBase()
+
+        self.kb.tell_rule(
+            ["TargetVisible", "HasDust"],
+            "SafeToEngage"
+        )
+
+        self.kb.tell_rule(
+            ["SafeToEngage", "BloodseekerMissing"],
+            "Retreat"
+        )
+
     # ------------------------------------------------------------------
     # Public interface
     # ------------------------------------------------------------------
@@ -219,8 +231,9 @@ class SearchAgent:
             elif self.active_algo == 'UCS':
                 self.plan = self.ucs_search(agent_pos, goal, walls, grid_size)
             elif self.active_algo == 'ASTAR':
+                tile_facts = percept.get("tile_facts", {})
                 self.plan = self.astar_search(
-                    agent_pos, goal, walls, grid_size, heuristic_type='manhattan'
+                    agent_pos, goal, walls, grid_size, heuristic_type='manhattan', tile_facts=tile_facts
                 )
 
             if not self.plan:
@@ -410,7 +423,8 @@ class SearchAgent:
         goal_pos,
         walls,
         grid_size,
-        heuristic_type='manhattan'
+        heuristic_type='manhattan',
+        tile_facts=None
     ):
         """A* Search (graph search with a reached set).
 
@@ -428,6 +442,9 @@ class SearchAgent:
 
         Returns a list of action strings, or [] if no path exists.
         """
+        if tile_facts is None:
+            tile_facts = {}
+
         start_pos = tuple(start_pos)
         goal_pos  = tuple(goal_pos)
 
@@ -462,15 +479,29 @@ class SearchAgent:
 
             # Expand neighbours
             for action, neighbor in self._successors(current_pos, walls, grid_size):
-                if neighbor not in reached_states:
-                    new_g_cost = g_cost + 1
-                    new_h_cost = heuristic(neighbor, goal_pos)
-                    new_f_cost = new_g_cost + new_h_cost
-                    new_path   = path_taken + [action]
-                    heapq.heappush(
-                        frontier,
-                        (new_f_cost, new_g_cost, neighbor, new_path)
-                    )
+                if neighbor in reached_states:
+                    continue
+
+                self.kb.clear_facts()
+
+                neighbour_facts = tile_facts.get(neighbor, set())
+
+                for fact in neighbour_facts:
+                    self.kb.tell_fact(fact)
+
+                self.kb.forward_chain()
+
+                if "Retreat" in self.kb.facts:
+                    continue
+
+                new_g_cost = g_cost + 1
+                new_h_cost = heuristic(neighbor, goal_pos)
+                new_f_cost = new_g_cost + new_h_cost
+                new_path   = path_taken + [action]
+                heapq.heappush(
+                    frontier,
+                    (new_f_cost, new_g_cost, neighbor, new_path)
+                )
 
         return []   # no path found
 

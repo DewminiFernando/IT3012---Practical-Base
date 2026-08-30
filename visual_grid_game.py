@@ -50,6 +50,9 @@ class VisualGridHuntGame:
             if trap_pos != (0, 0) and trap_pos not in self.walls and trap_pos not in self.food_positions:
                 self.toxic_traps.add(trap_pos)
 
+        self.has_dust = True
+        self.bloodseeker_missing = True
+
     def get_percept(self):
         # Movement direction based on where the agent is facing
         direction_offsets = {
@@ -77,13 +80,24 @@ class VisualGridHuntGame:
         # Check only the current cell for food
         food_here = tuple(self.agent_pos) in self.food_positions
 
+        tile_facts = {}
+        for op in self.opponents:
+            op_pos = tuple(op)
+            facts = {"TargetVisible"}
+            if getattr(self, "has_dust", False):
+                facts.add("HasDust")
+            if getattr(self, "bloodseeker_missing", False):
+                facts.add("BloodseekerMissing")
+            tile_facts[op_pos] = facts
+
         return {
             "wall_ahead": wall_ahead,
             "food_here": food_here,
             "agent_pos": tuple(self.agent_pos),
             "grid_size": (self.width, self.height),
             "walls": list(self.walls),
-            "all_food": list(self.food_positions)
+            "all_food": list(self.food_positions),
+            "tile_facts": tile_facts
         }
 
     def execute_action(self, action: str):
